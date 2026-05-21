@@ -1,6 +1,6 @@
 # Fütty Stopper PWA
 
-Minimalista stopper + számláló PWA, kalibrálható füttyös start/stop vezérléssel.
+Minimalista stopper + számláló PWA, kalibrálható füttyvezérléssel és magyar TTS visszajelzéssel.
 
 ## Futtatás lokálisan
 
@@ -22,7 +22,9 @@ http://localhost:8080
 2. Nyomd meg a **Kalibráció** gombot.
 3. Fütyülj kb. 3 másodpercig egyenletes hangmagassággal.
 4. Kapcsold be a **Füttyvezérlés** gombot.
-5. Fütty = stopper indítás / megállítás.
+5. Válaszd ki a fütty működését futó stoppernél: **Stopper leállítása + számláló +1**, vagy **Köridő mentése + számláló +1**.
+6. 0:00-nál a fütty mindig csak elindítja a stoppert, ilyenkor nem emeli a számlálót.
+7. Futó stoppernél a fütty a választott mód szerint működik, és TTS-ben visszajelez: „Stopper elindítva”, „Köridő mentve”, vagy „Stopper leállítva”.
 
 A kalibráció, érzékenység, számláló és köridők a böngésző localStorage tárhelyén maradnak.
 

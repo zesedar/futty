@@ -12,7 +12,8 @@ const els = {
   enableMicButton: document.getElementById('enableMicButton'),
   calibrateButton: document.getElementById('calibrateButton'),
   whistleToggleButton: document.getElementById('whistleToggleButton'),
-  whistleCountsCheckbox: document.getElementById('whistleCountsCheckbox'),
+  whistleActionMode: document.getElementById('whistleActionMode'),
+  ttsEnabledCheckbox: document.getElementById('ttsEnabledCheckbox'),
   sensitivityRange: document.getElementById('sensitivityRange'),
   micStatus: document.getElementById('micStatus'),
   levelMeter: document.getElementById('levelMeter'),
@@ -57,7 +58,8 @@ function defaultState() {
     calibratedPeak: 0,
     bandHz: DEFAULT_BAND_HZ,
     sensitivity: 55,
-    whistleCounts: false,
+    whistleActionMode: 'stop',
+    ttsEnabled: true,
   };
 }
 
@@ -103,7 +105,8 @@ function renderCalibration() {
   els.calibratedFreq.textContent = freq ? `${Math.round(freq)} Hz` : '–';
   els.freqRange.textContent = freq ? `${Math.max(0, Math.round(freq - state.bandHz))}–${Math.round(freq + state.bandHz)} Hz` : '–';
   els.whistleToggleButton.disabled = !freq || !analyser;
-  els.whistleCountsCheckbox.checked = Boolean(state.whistleCounts);
+  els.whistleActionMode.value = state.whistleActionMode || 'stop';
+  els.ttsEnabledCheckbox.checked = Boolean(state.ttsEnabled);
   els.sensitivityRange.value = String(state.sensitivity);
 }
 
@@ -154,15 +157,60 @@ function stopTimer() {
   saveState();
 }
 
+function speak(message) {
+  if (!state.ttsEnabled || !('speechSynthesis' in window)) return;
+
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(message);
+  utterance.lang = 'hu-HU';
+  utterance.rate = 1;
+  utterance.pitch = 1;
+  window.speechSynthesis.speak(utterance);
+}
+
+function announce(message) {
+  setStatus(message);
+  speak(message);
+}
+
+function isTimerAtZero() {
+  return !state.running && currentElapsed() < 10;
+}
+
 function toggleTimer(source = 'manual') {
   if (state.running) {
     stopTimer();
-    setStatus(source === 'whistle' ? 'Fütty érzékelve: stopper megállítva.' : 'Stopper megállítva.');
+    announce(source === 'whistle' ? 'Stopper leállítva.' : 'Stopper megállítva.');
   } else {
     startTimer();
-    if (source === 'whistle' && state.whistleCounts) incrementCounter(false);
-    setStatus(source === 'whistle' ? 'Fütty érzékelve: stopper elindítva.' : 'Stopper elindítva.');
+    announce('Stopper elindítva.');
   }
+}
+
+function handleWhistleAction() {
+  if (isTimerAtZero()) {
+    startTimer();
+    announce('Stopper elindítva.');
+    return;
+  }
+
+  if (!state.running) {
+    incrementCounter();
+    startTimer();
+    announce('Stopper elindítva.');
+    return;
+  }
+
+  incrementCounter();
+
+  if ((state.whistleActionMode || 'stop') === 'lap') {
+    addLap('whistle');
+    announce('Köridő mentve.');
+    return;
+  }
+
+  stopTimer();
+  announce('Stopper leállítva.');
 }
 
 function resetTimer() {
@@ -172,12 +220,13 @@ function resetTimer() {
   saveState();
 }
 
-function addLap() {
+function addLap(source = 'manual') {
   if (!state.running) return;
   state.laps.unshift(Math.round(currentElapsed()));
   state.laps = state.laps.slice(0, 20);
   renderLaps();
   saveState();
+  if (source === 'manual') announce('Köridő mentve.');
 }
 
 function clearLaps() {
@@ -388,7 +437,7 @@ function analyzeAudioLoop() {
   if (shouldTriggerWhistle(reading)) {
     lastWhistleTrigger = performance.now();
     whistleHitStartedAt = 0;
-    toggleTimer('whistle');
+    handleWhistleAction();
   }
 
   audioAnimationId = requestAnimationFrame(analyzeAudioLoop);
@@ -403,7 +452,8 @@ function toggleWhistleControl() {
   if (!state.calibratedFrequency || !analyser) return;
   whistleEnabled = !whistleEnabled;
   updateWhistleButton();
-  setStatus(whistleEnabled ? 'Füttyvezérlés bekapcsolva. Fütty = indítás/megállítás.' : 'Füttyvezérlés kikapcsolva.');
+  const action = (state.whistleActionMode || 'stop') === 'lap' ? 'futás közben köridő mentése és számláló +1' : 'futás közben leállítás és számláló +1';
+  setStatus(whistleEnabled ? `Füttyvezérlés bekapcsolva. 0:00-nál indítás, ${action}.` : 'Füttyvezérlés kikapcsolva.');
 }
 
 function setupInstallPrompt() {
@@ -439,9 +489,18 @@ function bindEvents() {
   els.enableMicButton.addEventListener('click', enableMicrophone);
   els.calibrateButton.addEventListener('click', calibrateWhistle);
   els.whistleToggleButton.addEventListener('click', toggleWhistleControl);
-  els.whistleCountsCheckbox.addEventListener('change', event => {
-    state.whistleCounts = event.target.checked;
+  els.whistleActionMode.addEventListener('change', event => {
+    state.whistleActionMode = event.target.value === 'lap' ? 'lap' : 'stop';
     saveState();
+    if (whistleEnabled) {
+      const action = state.whistleActionMode === 'lap' ? 'köridő mentése és számláló +1' : 'stopper leállítása és számláló +1';
+      setStatus(`Fütty mód frissítve: ${action}.`);
+    }
+  });
+  els.ttsEnabledCheckbox.addEventListener('change', event => {
+    state.ttsEnabled = event.target.checked;
+    saveState();
+    setStatus(state.ttsEnabled ? 'TTS visszajelzés bekapcsolva.' : 'TTS visszajelzés kikapcsolva.');
   });
   els.sensitivityRange.addEventListener('input', event => {
     state.sensitivity = Number(event.target.value);

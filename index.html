@@ -20,7 +20,7 @@
       </div>
 
       <h1>Fütty Stopper</h1>
-      <p class="subtitle">Minimalista stopper + számláló, kalibrálható füttyös start/stop vezérléssel.</p>
+      <p class="subtitle">Minimalista stopper + számláló, kalibrálható füttyvezérléssel és TTS visszajelzéssel.</p>
 
       <div class="timer" id="timerDisplay" aria-label="Stopper idő">00:00.000</div>
       <div class="button-row">
@@ -61,15 +61,25 @@
           <button id="whistleToggleButton" disabled>Füttyvezérlés: KI</button>
         </div>
 
+        <label class="select-row">
+          <span>Fütty működése futó stoppernél</span>
+          <select id="whistleActionMode">
+            <option value="stop">Stopper leállítása + számláló +1</option>
+            <option value="lap">Köridő mentése + számláló +1</option>
+          </select>
+        </label>
+
         <label class="check-row">
-          <input type="checkbox" id="whistleCountsCheckbox" />
-          <span>Fütty indításkor növelje a számlálót is</span>
+          <input type="checkbox" id="ttsEnabledCheckbox" checked />
+          <span>TTS visszajelzés bekapcsolva</span>
         </label>
 
         <label class="range-row">
           <span>Érzékenység</span>
           <input type="range" id="sensitivityRange" min="0" max="100" value="55" />
         </label>
+
+        <p class="hint">0:00-nál a fütty mindig csak elindítja a stoppert, ilyenkor nem emeli a számlálót.</p>
       </article>
     </section>
 

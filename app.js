@@ -26,6 +26,8 @@ const els = {
   lapsList: document.getElementById('lapsList'),
   clearLapsButton: document.getElementById('clearLapsButton'),
   exportLapsButton: document.getElementById('exportLapsButton'),
+  keepAwakeCheckbox: document.getElementById('keepAwakeCheckbox'),
+  wakeLockStatus: document.getElementById('wakeLockStatus'),
 };
 
 const STORAGE_KEY = 'whistle-stopwatch-state-v1';
@@ -49,6 +51,8 @@ let whistleEnabled = false;
 let lastWhistleTrigger = 0;
 let whistleHitStartedAt = 0;
 let isCalibrating = false;
+let wakeLockSentinel = null;
+let wakeLockRequestPending = false;
 
 function defaultState() {
   return {
@@ -65,6 +69,7 @@ function defaultState() {
     ttsEnabled: true,
     ttsReadMode: 'lap',
     idealLapMs: 0,
+    keepAwake: true,
   };
 }
 
@@ -83,6 +88,7 @@ function sanitizeState(candidate) {
   merged.ttsEnabled = Boolean(merged.ttsEnabled);
   merged.ttsReadMode = ['lap', 'total', 'both', 'ideal', 'previous'].includes(merged.ttsReadMode) ? merged.ttsReadMode : 'lap';
   merged.idealLapMs = normalizeIdealLapMsFromMs(merged.idealLapMs);
+  merged.keepAwake = typeof merged.keepAwake === 'boolean' ? merged.keepAwake : true;
   return merged;
 }
 
@@ -321,6 +327,7 @@ function renderAll() {
   renderCounter();
   renderCalibration();
   renderLaps();
+  renderWakeLockStatus();
 }
 
 function tickTimer() {
@@ -334,6 +341,7 @@ function startTimer() {
   state.startedAt = performance.now();
   cancelAnimationFrame(timerAnimationId);
   tickTimer();
+  updateWakeLockForCurrentState();
 }
 
 function stopTimer() {
@@ -344,6 +352,7 @@ function stopTimer() {
   cancelAnimationFrame(timerAnimationId);
   timerAnimationId = null;
   renderTimer();
+  updateWakeLockForCurrentState();
   saveState();
 }
 
@@ -361,6 +370,119 @@ function speak(message) {
 function announce(message) {
   setStatus(message);
   speak(message);
+}
+
+
+function wakeLockSupported() {
+  return Boolean('wakeLock' in navigator && window.isSecureContext);
+}
+
+function shouldKeepWakeLockActive() {
+  return Boolean(state.keepAwake && !document.hidden && (state.running || whistleEnabled));
+}
+
+function renderWakeLockStatus(message = null, tone = null) {
+  if (!els.wakeLockStatus || !els.keepAwakeCheckbox) return;
+
+  els.keepAwakeCheckbox.checked = Boolean(state.keepAwake);
+  els.wakeLockStatus.classList.remove('active', 'warning');
+
+  if (tone) els.wakeLockStatus.classList.add(tone);
+
+  if (message) {
+    els.wakeLockStatus.textContent = message;
+    return;
+  }
+
+  if (!state.keepAwake) {
+    els.wakeLockStatus.textContent = 'Ébren tartás: kikapcsolva';
+    return;
+  }
+
+  if (!wakeLockSupported()) {
+    els.wakeLockStatus.textContent = 'Ébren tartás: a böngésző nem támogatja vagy nem biztonságos kapcsolat';
+    els.wakeLockStatus.classList.add('warning');
+    return;
+  }
+
+  if (wakeLockSentinel && !wakeLockSentinel.released) {
+    els.wakeLockStatus.textContent = 'Ébren tartás: aktív';
+    els.wakeLockStatus.classList.add('active');
+    return;
+  }
+
+  if (state.running || whistleEnabled) {
+    els.wakeLockStatus.textContent = 'Ébren tartás: kérés folyamatban vagy rendszer által szüneteltetve';
+    return;
+  }
+
+  els.wakeLockStatus.textContent = 'Ébren tartás: készenlétben';
+}
+
+async function requestWakeLock() {
+  if (!shouldKeepWakeLockActive()) {
+    renderWakeLockStatus();
+    return;
+  }
+
+  if (!wakeLockSupported()) {
+    renderWakeLockStatus('Ébren tartás: nem támogatott ebben a böngészőben vagy nem HTTPS/localhost', 'warning');
+    return;
+  }
+
+  if (wakeLockSentinel && !wakeLockSentinel.released) {
+    renderWakeLockStatus();
+    return;
+  }
+
+  if (wakeLockRequestPending) return;
+  wakeLockRequestPending = true;
+
+  try {
+    wakeLockSentinel = await navigator.wakeLock.request('screen');
+    wakeLockSentinel.addEventListener('release', () => {
+      wakeLockSentinel = null;
+      renderWakeLockStatus();
+      if (shouldKeepWakeLockActive()) {
+        setTimeout(() => requestWakeLock(), 250);
+      }
+    });
+
+    if (!shouldKeepWakeLockActive()) {
+      await releaseWakeLock();
+      return;
+    }
+
+    renderWakeLockStatus();
+  } catch (error) {
+    console.warn('Wake Lock request failed', error);
+    renderWakeLockStatus('Ébren tartás: a rendszer elutasította, ellenőrizd az energiatakarékos módot', 'warning');
+  } finally {
+    wakeLockRequestPending = false;
+  }
+}
+
+async function releaseWakeLock() {
+  const sentinel = wakeLockSentinel;
+  wakeLockSentinel = null;
+
+  if (sentinel && !sentinel.released) {
+    try {
+      await sentinel.release();
+    } catch (error) {
+      console.warn('Wake Lock release failed', error);
+    }
+  }
+
+  renderWakeLockStatus();
+}
+
+function updateWakeLockForCurrentState() {
+  if (shouldKeepWakeLockActive()) {
+    requestWakeLock();
+  } else {
+    releaseWakeLock();
+  }
 }
 
 function isTimerAtZero() {
@@ -486,6 +608,7 @@ function resetAll() {
   renderTimer();
   renderCounter();
   renderLaps();
+  updateWakeLockForCurrentState();
   saveState();
   setStatus('Stopper és köridők nullázva.');
 }
@@ -769,6 +892,7 @@ function toggleWhistleControl() {
     ? 'futás közben köridő mentése és folytatás'
     : 'futás közben utolsó kör mentése és stopper leállítása';
   setStatus(whistleEnabled ? `Füttyvezérlés bekapcsolva. 0:00-nál indítás, ${action}.` : 'Füttyvezérlés kikapcsolva.');
+  updateWakeLockForCurrentState();
 }
 
 function setupInstallPrompt() {
@@ -799,6 +923,12 @@ function bindEvents() {
   els.lapButton.addEventListener('click', () => addLap({ shouldStop: false, shouldAnnounce: true }));
   els.clearLapsButton.addEventListener('click', clearLaps);
   els.exportLapsButton.addEventListener('click', exportLaps);
+  els.keepAwakeCheckbox.addEventListener('change', event => {
+    state.keepAwake = event.target.checked;
+    saveState();
+    setStatus(state.keepAwake ? 'Képernyő ébren tartása bekapcsolva.' : 'Képernyő ébren tartása kikapcsolva.');
+    updateWakeLockForCurrentState();
+  });
   els.enableMicButton.addEventListener('click', enableMicrophone);
   els.calibrateButton.addEventListener('click', calibrateWhistle);
   els.whistleToggleButton.addEventListener('click', toggleWhistleControl);
@@ -842,7 +972,16 @@ function bindEvents() {
       state.elapsedMs = currentElapsed();
       state.startedAt = performance.now();
     }
+
+    if (document.hidden) {
+      releaseWakeLock();
+    } else {
+      updateWakeLockForCurrentState();
+    }
   });
+
+  window.addEventListener('pageshow', updateWakeLockForCurrentState);
+  window.addEventListener('focus', updateWakeLockForCurrentState);
 }
 
 async function registerServiceWorker() {
@@ -861,4 +1000,5 @@ if (!window.isSecureContext) {
 bindEvents();
 setupInstallPrompt();
 renderAll();
+updateWakeLockForCurrentState();
 registerServiceWorker();

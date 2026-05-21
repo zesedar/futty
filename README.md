@@ -1,6 +1,6 @@
 # Fütty Stopper PWA
 
-Minimalista stopper + körszámláló PWA, kalibrálható füttyvezérléssel, magyar TTS visszajelzéssel, cél körszámmal, ideális köridővel és köridő-exporttal.
+Minimalista stopper + körszámláló PWA, kalibrálható füttyvezérléssel, magyar TTS visszajelzéssel, cél körszámmal, ideális köridővel, köridő-exporttal és mobilos képernyő-ébrentartással.
 
 ## Futtatás lokálisan
 
@@ -42,12 +42,14 @@ http://localhost:8080
 11. A TTS időket másodperc + tizedmásodperc pontossággal, kerekítve olvassa fel.
 12. Ha a mentett körök száma eléri a cél körszámot, a stopper automatikusan leáll, és a TTS jelzi a cél elérését.
 13. A **Mindent nulláz** gomb a stoppert és minden köridőt töröl. A körszámláló a köridőkből számolódik, ezért ilyenkor szintén nullára áll.
-14. A **Mentés** gombbal a köridők CSV fájlba exportálhatók. Az export tartalmazza a tényleges köridőt, az összesített időt, az előző körhöz és az ideális köridőhöz viszonyított eltéréseket is.
+14. A **Képernyő ébren tartása futás közben** opció alapból be van kapcsolva. Futó stopper vagy aktív füttyvezérlés mellett a PWA megpróbálja megakadályozni, hogy a mobil képernyője elsötétüljön vagy lezárjon.
+15. A **Mentés** gombbal a köridők CSV fájlba exportálhatók. Az export tartalmazza a tényleges köridőt, az összesített időt, az előző körhöz és az ideális köridőhöz viszonyított eltéréseket is.
 
 A kalibráció, érzékenység, cél körszám, TTS beállítások és köridők a böngésző localStorage tárhelyén maradnak.
 
 ## Megjegyzések
 
 - Telepíthető PWA-ként HTTPS-en vagy localhoston.
-- Mobilon lezárt képernyőn / háttérben a mikrofonos felismerés nem garantált.
+- A képernyő ébren tartása a Screen Wake Lock API-val működik, ha a böngésző és a rendszer engedi. Alacsony töltöttség, energiatakarékos mód, háttérbe tett app vagy nem támogatott böngésző esetén a rendszer elutasíthatja vagy elengedheti.
+- Mobilon háttérbe tett appnál a mikrofonos felismerés továbbra sem garantált; az appot tartsd elöl, látható állapotban.
 - Zajos környezetben állítsd alacsonyabb érzékenységre vagy kalibráld újra.

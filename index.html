@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#111111" />
-  <meta name="description" content="Minimalista PWA stopperrel, számlálóval és kalibrálható füttyvezérléssel." />
+  <meta name="description" content="Minimalista PWA stopperrel, körszámlálóval, kalibrálható füttyvezérléssel és képernyő ébren tartással." />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
@@ -20,7 +20,7 @@
       </div>
 
       <h1>Fütty Stopper</h1>
-      <p class="subtitle">Minimalista stopper + körszámláló, kalibrálható füttyvezérléssel és TTS visszajelzéssel.</p>
+      <p class="subtitle">Minimalista stopper + körszámláló, kalibrálható füttyvezérléssel, TTS visszajelzéssel és mobilos képernyő ébren tartással.</p>
 
       <div class="timer" id="timerDisplay" aria-label="Stopper idő">00:00.000</div>
       <div class="button-row">
@@ -28,6 +28,13 @@
         <button id="lapButton">Köridő</button>
         <button id="resetTimerButton">Mindent nulláz</button>
       </div>
+        <div class="mobile-safety-panel">
+          <label class="check-row compact-check">
+            <input type="checkbox" id="keepAwakeCheckbox" checked />
+            <span>Képernyő ébren tartása futás közben</span>
+          </label>
+          <span class="wake-status" id="wakeLockStatus">Ébren tartás: ellenőrzés...</span>
+        </div>
     </section>
 
     <section class="grid">

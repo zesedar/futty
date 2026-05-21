@@ -247,3 +247,66 @@ ol { color: var(--muted); padding-left: 1.25rem; }
   .vertical-mobile { flex-direction: column; }
   .vertical-mobile button { width: 100%; }
 }
+
+.mobile-safety-panel {
+  display: grid;
+  gap: 0.55rem;
+  justify-items: center;
+  margin-top: 1rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--soft);
+}
+
+.compact-check {
+  margin-top: 0;
+  color: var(--text);
+  font-weight: 650;
+  justify-content: center;
+}
+
+.wake-status {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.wake-status.active {
+  color: var(--success);
+  font-weight: 750;
+}
+
+.wake-status.warning {
+  color: var(--danger);
+  font-weight: 750;
+}
+
+/* Minden legördülő legyen jól látható, zöld szöveggel. */
+select,
+select option {
+  color: var(--success) !important;
+  font-weight: 750 !important;
+}
+
+select {
+  border-color: var(--success) !important;
+}
+
+@media (max-width: 720px) {
+  button {
+    min-height: 52px;
+    padding: 0.95rem 1.1rem;
+  }
+
+  .button-row button {
+    flex: 1 1 100%;
+  }
+
+  .mobile-safety-panel {
+    text-align: center;
+  }
+
+  .app-shell {
+    padding-inline: max(0.75rem, env(safe-area-inset-left));
+  }
+}

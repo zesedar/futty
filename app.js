@@ -6,14 +6,15 @@ const els = {
   lapButton: document.getElementById('lapButton'),
   resetTimerButton: document.getElementById('resetTimerButton'),
   counterDisplay: document.getElementById('counterDisplay'),
-  incrementButton: document.getElementById('incrementButton'),
-  decrementButton: document.getElementById('decrementButton'),
-  resetCounterButton: document.getElementById('resetCounterButton'),
+  targetStatus: document.getElementById('targetStatus'),
+  targetLapsInput: document.getElementById('targetLapsInput'),
   enableMicButton: document.getElementById('enableMicButton'),
   calibrateButton: document.getElementById('calibrateButton'),
   whistleToggleButton: document.getElementById('whistleToggleButton'),
   whistleActionMode: document.getElementById('whistleActionMode'),
   ttsEnabledCheckbox: document.getElementById('ttsEnabledCheckbox'),
+  ttsReadMode: document.getElementById('ttsReadMode'),
+  idealLapSecondsInput: document.getElementById('idealLapSecondsInput'),
   sensitivityRange: document.getElementById('sensitivityRange'),
   micStatus: document.getElementById('micStatus'),
   levelMeter: document.getElementById('levelMeter'),
@@ -24,6 +25,7 @@ const els = {
   calibrationHint: document.getElementById('calibrationHint'),
   lapsList: document.getElementById('lapsList'),
   clearLapsButton: document.getElementById('clearLapsButton'),
+  exportLapsButton: document.getElementById('exportLapsButton'),
 };
 
 const STORAGE_KEY = 'whistle-stopwatch-state-v1';
@@ -33,6 +35,7 @@ const MAX_WHISTLE_FREQ = 4200;
 const DEFAULT_BAND_HZ = 260;
 const TRIGGER_COOLDOWN_MS = 950;
 const REQUIRED_HIT_MS = 120;
+const MAX_SAVED_LAPS = 1000;
 
 let state = loadState();
 let timerAnimationId = null;
@@ -52,21 +55,41 @@ function defaultState() {
     elapsedMs: 0,
     startedAt: 0,
     running: false,
-    counter: 0,
     laps: [],
+    targetLaps: 0,
     calibratedFrequency: null,
     calibratedPeak: 0,
     bandHz: DEFAULT_BAND_HZ,
     sensitivity: 55,
     whistleActionMode: 'stop',
     ttsEnabled: true,
+    ttsReadMode: 'lap',
+    idealLapMs: 0,
   };
+}
+
+function sanitizeState(candidate) {
+  const merged = { ...defaultState(), ...(candidate || {}) };
+  merged.running = false;
+  merged.startedAt = 0;
+  merged.elapsedMs = Number.isFinite(Number(merged.elapsedMs)) ? Math.max(0, Number(merged.elapsedMs)) : 0;
+  merged.laps = Array.isArray(merged.laps)
+    ? merged.laps.map(value => Math.max(0, Math.round(Number(value) || 0))).filter(value => value > 0)
+    : [];
+  merged.targetLaps = normalizeTargetLaps(merged.targetLaps);
+  merged.bandHz = Number.isFinite(Number(merged.bandHz)) ? Math.max(50, Number(merged.bandHz)) : DEFAULT_BAND_HZ;
+  merged.sensitivity = Math.max(0, Math.min(100, Number(merged.sensitivity) || 55));
+  merged.whistleActionMode = merged.whistleActionMode === 'lap' ? 'lap' : 'stop';
+  merged.ttsEnabled = Boolean(merged.ttsEnabled);
+  merged.ttsReadMode = ['lap', 'total', 'both', 'ideal', 'previous'].includes(merged.ttsReadMode) ? merged.ttsReadMode : 'lap';
+  merged.idealLapMs = normalizeIdealLapMsFromMs(merged.idealLapMs);
+  return merged;
 }
 
 function loadState() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-    return { ...defaultState(), ...saved, running: false, startedAt: 0 };
+    return sanitizeState(saved);
   } catch {
     return defaultState();
   }
@@ -77,12 +100,146 @@ function saveState() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(serializable));
 }
 
+function normalizeTargetLaps(value) {
+  const numeric = Math.floor(Number(value));
+  if (!Number.isFinite(numeric) || numeric < 0) return 0;
+  return Math.min(999, numeric);
+}
+
+function normalizeIdealLapMsFromMs(value) {
+  const numeric = Math.round(Number(value));
+  if (!Number.isFinite(numeric) || numeric <= 0) return 0;
+  return Math.min(24 * 60 * 60 * 1000, numeric);
+}
+
+function normalizeIdealLapMsFromSeconds(value) {
+  const normalized = String(value ?? '').replace(',', '.');
+  const numeric = Number(normalized);
+  if (!Number.isFinite(numeric) || numeric <= 0) return 0;
+  return normalizeIdealLapMsFromMs(numeric * 1000);
+}
+
+function formatSecondsInput(ms) {
+  if (!ms) return '';
+  return (Math.round(ms / 100) / 10).toFixed(1);
+}
+
+function getLapCount() {
+  return state.laps.length;
+}
+
+function hasTarget() {
+  return state.targetLaps > 0;
+}
+
+function targetReached() {
+  return hasTarget() && getLapCount() >= state.targetLaps;
+}
+
 function formatTime(ms) {
   const safeMs = Math.max(0, Math.floor(ms));
-  const minutes = Math.floor(safeMs / 60000);
+  const hours = Math.floor(safeMs / 3600000);
+  const minutes = Math.floor((safeMs % 3600000) / 60000);
   const seconds = Math.floor((safeMs % 60000) / 1000);
   const millis = safeMs % 1000;
+
+  if (hours > 0) {
+    return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}.${String(millis).padStart(3, '0')}`;
+  }
+
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}.${String(millis).padStart(3, '0')}`;
+}
+
+function formatTimeForSpeech(ms) {
+  const tenths = Math.max(0, Math.round(ms / 100));
+  const wholeSeconds = Math.floor(tenths / 10);
+  const decimal = tenths % 10;
+
+  if (decimal === 0) return `${wholeSeconds} másodperc`;
+  return `${wholeSeconds} egész ${decimal} másodperc`;
+}
+
+function formatTenthsForDisplay(ms) {
+  return `${(Math.round(Math.max(0, ms) / 100) / 10).toFixed(1)} mp`;
+}
+
+function formatSignedTenthsForDisplay(ms) {
+  const sign = ms > 0 ? '+' : ms < 0 ? '-' : '±';
+  return `${sign}${formatTenthsForDisplay(Math.abs(ms))}`;
+}
+
+function getLapDetails() {
+  const chronologicalTotals = [...state.laps].reverse();
+  const details = [];
+  let previousTotal = 0;
+  let previousSplit = null;
+
+  chronologicalTotals.forEach((total, index) => {
+    const cumulativeMs = Math.max(0, Math.round(Number(total) || 0));
+    const splitMs = Math.max(0, cumulativeMs - previousTotal);
+    details.push({
+      number: index + 1,
+      cumulativeMs,
+      splitMs,
+      previousSplitMs: previousSplit,
+    });
+    previousTotal = cumulativeMs;
+    previousSplit = splitMs;
+  });
+
+  return details;
+}
+
+function getMostRecentLapSplit() {
+  if (!state.laps.length) return null;
+  const latestTotal = Math.max(0, Math.round(Number(state.laps[0]) || 0));
+  const previousTotal = state.laps.length > 1 ? Math.max(0, Math.round(Number(state.laps[1]) || 0)) : 0;
+  return Math.max(0, latestTotal - previousTotal);
+}
+
+function describeIdealDifference(diffMs) {
+  const roundedTenths = Math.round(Math.abs(diffMs) / 100);
+  if (roundedTenths === 0) return 'pont az ideális köridő.';
+  const amount = formatTimeForSpeech(Math.abs(diffMs));
+  return diffMs < 0
+    ? `${amount} gyorsabb az ideális köridőnél.`
+    : `${amount} lassabb az ideális köridőnél.`;
+}
+
+function describePreviousDifference(diffMs) {
+  const roundedTenths = Math.round(Math.abs(diffMs) / 100);
+  if (roundedTenths === 0) return 'azonos az előző körrel.';
+  const amount = formatTimeForSpeech(Math.abs(diffMs));
+  return diffMs < 0
+    ? `${amount} jobb az előző körnél.`
+    : `${amount} rosszabb az előző körnél.`;
+}
+
+function lapOrdinalForSpeech(number) {
+  const names = {
+    1: 'első',
+    2: 'második',
+    3: 'harmadik',
+    4: 'negyedik',
+    5: 'ötödik',
+    6: 'hatodik',
+    7: 'hetedik',
+    8: 'nyolcadik',
+    9: 'kilencedik',
+    10: 'tizedik',
+    11: 'tizenegyedik',
+    12: 'tizenkettedik',
+    13: 'tizenharmadik',
+    14: 'tizennegyedik',
+    15: 'tizenötödik',
+    16: 'tizenhatodik',
+    17: 'tizenhetedik',
+    18: 'tizennyolcadik',
+    19: 'tizenkilencedik',
+    20: 'huszadik',
+  };
+
+  return names[number] ? `${names[number]} kör` : `${number}. kör`;
 }
 
 function currentElapsed() {
@@ -97,7 +254,14 @@ function renderTimer() {
 }
 
 function renderCounter() {
-  els.counterDisplay.textContent = String(state.counter);
+  const lapCount = getLapCount();
+  els.counterDisplay.textContent = String(lapCount);
+  if (hasTarget()) {
+    els.targetStatus.textContent = `${lapCount} / ${state.targetLaps} kör`;
+  } else {
+    els.targetStatus.textContent = `${lapCount} kör, nincs cél beállítva.`;
+  }
+  els.targetLapsInput.value = String(state.targetLaps);
 }
 
 function renderCalibration() {
@@ -107,11 +271,15 @@ function renderCalibration() {
   els.whistleToggleButton.disabled = !freq || !analyser;
   els.whistleActionMode.value = state.whistleActionMode || 'stop';
   els.ttsEnabledCheckbox.checked = Boolean(state.ttsEnabled);
+  els.ttsReadMode.value = state.ttsReadMode || 'lap';
+  els.idealLapSecondsInput.value = formatSecondsInput(state.idealLapMs);
   els.sensitivityRange.value = String(state.sensitivity);
 }
 
 function renderLaps() {
   els.lapsList.innerHTML = '';
+  els.exportLapsButton.disabled = !state.laps.length;
+
   if (!state.laps.length) {
     const empty = document.createElement('li');
     empty.innerHTML = '<span>Még nincs köridő</span><strong>–</strong>';
@@ -119,9 +287,31 @@ function renderLaps() {
     return;
   }
 
-  state.laps.forEach((lap, index) => {
+  getLapDetails().reverse().forEach(detail => {
     const item = document.createElement('li');
-    item.innerHTML = `<span>#${state.laps.length - index}</span><strong>${formatTime(lap)}</strong>`;
+    const comparisonParts = [];
+
+    if (detail.previousSplitMs !== null) {
+      const diff = detail.splitMs - detail.previousSplitMs;
+      comparisonParts.push(`előzőhöz: ${formatSignedTenthsForDisplay(diff)}`);
+    }
+
+    if (state.idealLapMs > 0) {
+      const diff = detail.splitMs - state.idealLapMs;
+      comparisonParts.push(`ideálishoz: ${formatSignedTenthsForDisplay(diff)}`);
+    }
+
+    item.innerHTML = `
+      <span class="lap-label">
+        <strong>#${detail.number}</strong>
+        <small>Tényleges kör: ${formatTime(detail.splitMs)} · ${formatTenthsForDisplay(detail.splitMs)}</small>
+        ${comparisonParts.length ? `<small>${comparisonParts.join(' · ')}</small>` : ''}
+      </span>
+      <span class="lap-total">
+        <small>Összesen</small>
+        <strong>${formatTime(detail.cumulativeMs)}</strong>
+      </span>
+    `;
     els.lapsList.append(item);
   });
 }
@@ -187,6 +377,79 @@ function toggleTimer(source = 'manual') {
   }
 }
 
+function buildLapAnnouncement(lapNumber, lapSplitMs, cumulativeMs, previousSplitMs, stopped) {
+  const prefix = `${lapOrdinalForSpeech(lapNumber)} mentve.`;
+  let timingMessage = '';
+
+  switch (state.ttsReadMode || 'lap') {
+    case 'total':
+      timingMessage = `Összesített idő: ${formatTimeForSpeech(cumulativeMs)}.`;
+      break;
+    case 'both':
+      timingMessage = `Köridő: ${formatTimeForSpeech(lapSplitMs)}. Összesített idő: ${formatTimeForSpeech(cumulativeMs)}.`;
+      break;
+    case 'ideal':
+      if (state.idealLapMs > 0) {
+        timingMessage = `Köridő: ${formatTimeForSpeech(lapSplitMs)}. ${describeIdealDifference(lapSplitMs - state.idealLapMs)}`;
+      } else {
+        timingMessage = `Köridő: ${formatTimeForSpeech(lapSplitMs)}. Nincs ideális köridő beállítva.`;
+      }
+      break;
+    case 'previous':
+      if (previousSplitMs !== null) {
+        timingMessage = `Köridő: ${formatTimeForSpeech(lapSplitMs)}. ${describePreviousDifference(lapSplitMs - previousSplitMs)}`;
+      } else {
+        timingMessage = `Köridő: ${formatTimeForSpeech(lapSplitMs)}. Ez az első kör, még nincs előző köridő.`;
+      }
+      break;
+    case 'lap':
+    default:
+      timingMessage = `Köridő: ${formatTimeForSpeech(lapSplitMs)}.`;
+      break;
+  }
+
+  let message = `${prefix} ${timingMessage}`;
+
+  if (targetReached()) {
+    message += ' Cél elérve. Stopper leállítva.';
+  } else if (stopped) {
+    message += ' Stopper leállítva.';
+  }
+
+  return message;
+}
+
+function addLap({ shouldStop = false, shouldAnnounce = true } = {}) {
+  if (!state.running) return false;
+
+  const cumulativeMs = Math.round(currentElapsed());
+  const previousTotalMs = state.laps.length ? Math.max(0, Math.round(Number(state.laps[0]) || 0)) : 0;
+  const previousSplitMs = getMostRecentLapSplit();
+  const lapSplitMs = Math.max(0, cumulativeMs - previousTotalMs);
+
+  state.laps.unshift(cumulativeMs);
+  if (state.laps.length > MAX_SAVED_LAPS) state.laps.length = MAX_SAVED_LAPS;
+
+  const lapNumber = getLapCount();
+  const reachedTarget = hasTarget() && lapNumber >= state.targetLaps;
+  const willStop = shouldStop || reachedTarget;
+
+  if (willStop) {
+    stopTimer();
+  }
+
+  renderTimer();
+  renderCounter();
+  renderLaps();
+  saveState();
+
+  if (shouldAnnounce) {
+    announce(buildLapAnnouncement(lapNumber, lapSplitMs, cumulativeMs, previousSplitMs, willStop));
+  }
+
+  return true;
+}
+
 function handleWhistleAction() {
   if (isTimerAtZero()) {
     startTimer();
@@ -195,62 +458,112 @@ function handleWhistleAction() {
   }
 
   if (!state.running) {
-    incrementCounter();
     startTimer();
     announce('Stopper elindítva.');
     return;
   }
 
-  incrementCounter();
-
   if ((state.whistleActionMode || 'stop') === 'lap') {
-    addLap('whistle');
-    announce('Köridő mentve.');
+    addLap({ shouldStop: false, shouldAnnounce: true });
     return;
   }
 
-  stopTimer();
-  announce('Stopper leállítva.');
+  addLap({ shouldStop: true, shouldAnnounce: true });
 }
 
-function resetTimer() {
-  stopTimer();
+function resetAll() {
+  if (state.running) {
+    state.elapsedMs = currentElapsed();
+    state.running = false;
+    state.startedAt = 0;
+    cancelAnimationFrame(timerAnimationId);
+    timerAnimationId = null;
+  }
+
   state.elapsedMs = 0;
-  renderTimer();
-  saveState();
-}
+  state.laps = [];
 
-function addLap(source = 'manual') {
-  if (!state.running) return;
-  state.laps.unshift(Math.round(currentElapsed()));
-  state.laps = state.laps.slice(0, 20);
+  renderTimer();
+  renderCounter();
   renderLaps();
   saveState();
-  if (source === 'manual') announce('Köridő mentve.');
+  setStatus('Stopper és köridők nullázva.');
 }
 
 function clearLaps() {
   state.laps = [];
+  renderCounter();
   renderLaps();
   saveState();
+  setStatus('Köridők törölve.');
 }
 
-function incrementCounter(shouldRender = true) {
-  state.counter += 1;
-  if (shouldRender) renderCounter();
-  saveState();
+function csvEscape(value) {
+  const stringValue = String(value ?? '');
+  return `"${stringValue.replaceAll('"', '""')}"`;
 }
 
-function decrementCounter() {
-  state.counter -= 1;
-  renderCounter();
-  saveState();
+function formatDateForFile(date = new Date()) {
+  const pad = value => String(value).padStart(2, '0');
+  return [
+    date.getFullYear(),
+    pad(date.getMonth() + 1),
+    pad(date.getDate()),
+    `${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`,
+  ].join('-');
 }
 
-function resetCounter() {
-  state.counter = 0;
-  renderCounter();
-  saveState();
+function exportLaps() {
+  if (!state.laps.length) {
+    setStatus('Nincs menthető köridő.');
+    return;
+  }
+
+  const savedAt = new Date().toLocaleString('hu-HU');
+  const rows = [
+    [
+      'Kör',
+      'Tényleges köridő',
+      'Tényleges köridő ms',
+      'Tényleges köridő mp tizeddel',
+      'Összesített idő',
+      'Összesített idő ms',
+      'Eltérés előző körhöz mp',
+      'Eltérés ideális körhöz mp',
+      'Mentés ideje',
+      'Cél körszám',
+      'Mentett körök száma',
+    ],
+    ...getLapDetails().map(detail => {
+      const previousDiff = detail.previousSplitMs === null ? '' : ((detail.splitMs - detail.previousSplitMs) / 1000).toFixed(1);
+      const idealDiff = state.idealLapMs > 0 ? ((detail.splitMs - state.idealLapMs) / 1000).toFixed(1) : '';
+
+      return [
+        detail.number,
+        formatTime(detail.splitMs),
+        Math.round(detail.splitMs),
+        (Math.round(detail.splitMs / 100) / 10).toFixed(1),
+        formatTime(detail.cumulativeMs),
+        Math.round(detail.cumulativeMs),
+        previousDiff,
+        idealDiff,
+        savedAt,
+        state.targetLaps || 'nincs',
+        state.laps.length,
+      ];
+    }),
+  ];
+  const csv = rows.map(row => row.map(csvEscape).join(',')).join('\n');
+  const blob = new Blob([`﻿${csv}`], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = `futty-stopper-koridok-${formatDateForFile()}.csv`;
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+  setStatus('Köridők CSV fájlba mentve.');
 }
 
 function setStatus(message) {
@@ -452,7 +765,9 @@ function toggleWhistleControl() {
   if (!state.calibratedFrequency || !analyser) return;
   whistleEnabled = !whistleEnabled;
   updateWhistleButton();
-  const action = (state.whistleActionMode || 'stop') === 'lap' ? 'futás közben köridő mentése és számláló +1' : 'futás közben leállítás és számláló +1';
+  const action = (state.whistleActionMode || 'stop') === 'lap'
+    ? 'futás közben köridő mentése és folytatás'
+    : 'futás közben utolsó kör mentése és stopper leállítása';
   setStatus(whistleEnabled ? `Füttyvezérlés bekapcsolva. 0:00-nál indítás, ${action}.` : 'Füttyvezérlés kikapcsolva.');
 }
 
@@ -480,20 +795,25 @@ function setupInstallPrompt() {
 
 function bindEvents() {
   els.toggleTimerButton.addEventListener('click', () => toggleTimer('manual'));
-  els.resetTimerButton.addEventListener('click', resetTimer);
-  els.lapButton.addEventListener('click', addLap);
+  els.resetTimerButton.addEventListener('click', resetAll);
+  els.lapButton.addEventListener('click', () => addLap({ shouldStop: false, shouldAnnounce: true }));
   els.clearLapsButton.addEventListener('click', clearLaps);
-  els.incrementButton.addEventListener('click', () => incrementCounter());
-  els.decrementButton.addEventListener('click', decrementCounter);
-  els.resetCounterButton.addEventListener('click', resetCounter);
+  els.exportLapsButton.addEventListener('click', exportLaps);
   els.enableMicButton.addEventListener('click', enableMicrophone);
   els.calibrateButton.addEventListener('click', calibrateWhistle);
   els.whistleToggleButton.addEventListener('click', toggleWhistleControl);
+  els.targetLapsInput.addEventListener('input', event => {
+    state.targetLaps = normalizeTargetLaps(event.target.value);
+    renderCounter();
+    saveState();
+  });
   els.whistleActionMode.addEventListener('change', event => {
     state.whistleActionMode = event.target.value === 'lap' ? 'lap' : 'stop';
     saveState();
     if (whistleEnabled) {
-      const action = state.whistleActionMode === 'lap' ? 'köridő mentése és számláló +1' : 'stopper leállítása és számláló +1';
+      const action = state.whistleActionMode === 'lap'
+        ? 'köridő mentése és folytatás'
+        : 'utolsó kör mentése és stopper leállítása';
       setStatus(`Fütty mód frissítve: ${action}.`);
     }
   });
@@ -501,6 +821,16 @@ function bindEvents() {
     state.ttsEnabled = event.target.checked;
     saveState();
     setStatus(state.ttsEnabled ? 'TTS visszajelzés bekapcsolva.' : 'TTS visszajelzés kikapcsolva.');
+  });
+  els.ttsReadMode.addEventListener('change', event => {
+    state.ttsReadMode = ['lap', 'total', 'both', 'ideal', 'previous'].includes(event.target.value) ? event.target.value : 'lap';
+    saveState();
+    setStatus('TTS köridő-felolvasási mód frissítve.');
+  });
+  els.idealLapSecondsInput.addEventListener('input', event => {
+    state.idealLapMs = normalizeIdealLapMsFromSeconds(event.target.value);
+    renderLaps();
+    saveState();
   });
   els.sensitivityRange.addEventListener('input', event => {
     state.sensitivity = Number(event.target.value);

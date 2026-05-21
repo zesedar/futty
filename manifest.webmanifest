@@ -1,7 +1,7 @@
 {
   "name": "Fütty Stopper",
   "short_name": "Stopper",
-  "description": "Minimalista stopper és számláló kalibrálható füttyvezérléssel.",
+  "description": "Minimalista stopper és körszámláló kalibrálható füttyvezérléssel, TTS összehasonlításokkal, ideális köridővel és cél körszámmal.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

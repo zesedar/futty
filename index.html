@@ -20,25 +20,26 @@
       </div>
 
       <h1>Fütty Stopper</h1>
-      <p class="subtitle">Minimalista stopper + számláló, kalibrálható füttyvezérléssel és TTS visszajelzéssel.</p>
+      <p class="subtitle">Minimalista stopper + körszámláló, kalibrálható füttyvezérléssel és TTS visszajelzéssel.</p>
 
       <div class="timer" id="timerDisplay" aria-label="Stopper idő">00:00.000</div>
       <div class="button-row">
         <button class="primary" id="toggleTimerButton">Indítás</button>
         <button id="lapButton">Köridő</button>
-        <button id="resetTimerButton">Nullázás</button>
+        <button id="resetTimerButton">Mindent nulláz</button>
       </div>
     </section>
 
     <section class="grid">
       <article class="card counter-card">
-        <h2>Számláló</h2>
+        <h2>Körök</h2>
         <div class="counter" id="counterDisplay">0</div>
-        <div class="button-row compact">
-          <button id="decrementButton">−1</button>
-          <button class="primary" id="incrementButton">+1</button>
-          <button id="resetCounterButton">0</button>
-        </div>
+        <p class="target-status" id="targetStatus">Nincs cél beállítva.</p>
+        <label class="number-row">
+          <span>Cél körszám</span>
+          <input type="number" id="targetLapsInput" min="0" step="1" inputmode="numeric" value="0" />
+        </label>
+        <p class="hint">0 = nincs automatikus leállítás.</p>
       </article>
 
       <article class="card">
@@ -61,11 +62,11 @@
           <button id="whistleToggleButton" disabled>Füttyvezérlés: KI</button>
         </div>
 
-        <label class="select-row">
+        <label class="select-row whistle-mode-row">
           <span>Fütty működése futó stoppernél</span>
           <select id="whistleActionMode">
-            <option value="stop">Stopper leállítása + számláló +1</option>
-            <option value="lap">Köridő mentése + számláló +1</option>
+            <option value="stop">Utolsó kör mentése és stopper leállítása</option>
+            <option value="lap">Köridő mentése és folytatás</option>
           </select>
         </label>
 
@@ -74,12 +75,29 @@
           <span>TTS visszajelzés bekapcsolva</span>
         </label>
 
+        <label class="select-row">
+          <span>TTS köridő felolvasása</span>
+          <select id="ttsReadMode">
+            <option value="lap">Adott kör tényleges ideje</option>
+            <option value="total">Összesített idő</option>
+            <option value="both">Köridő és összesített idő</option>
+            <option value="ideal">Eltérés az ideális köridőtől</option>
+            <option value="previous">Eltérés az előző körtől</option>
+          </select>
+        </label>
+
+        <label class="number-row">
+          <span>Ideális köridő másodpercben</span>
+          <input type="number" id="idealLapSecondsInput" min="0" step="0.1" inputmode="decimal" placeholder="pl. 45.5" />
+        </label>
+        <p class="hint">Az ideális és előző körös összehasonlítás mindig az adott kör tényleges idejéből számol.</p>
+
         <label class="range-row">
           <span>Érzékenység</span>
           <input type="range" id="sensitivityRange" min="0" max="100" value="55" />
         </label>
 
-        <p class="hint">0:00-nál a fütty mindig csak elindítja a stoppert, ilyenkor nem emeli a számlálót.</p>
+        <p class="hint">0:00-nál a fütty mindig csak elindítja a stoppert, ilyenkor még nem ment kört.</p>
       </article>
     </section>
 
@@ -99,7 +117,10 @@
     <section class="card laps-card">
       <div class="section-header">
         <h2>Köridők</h2>
-        <button class="ghost small" id="clearLapsButton">Törlés</button>
+        <div class="section-actions">
+          <button class="ghost small" id="exportLapsButton">Mentés</button>
+          <button class="ghost small" id="clearLapsButton">Törlés</button>
+        </div>
       </div>
       <ul class="laps" id="lapsList" aria-label="Köridők listája"></ul>
     </section>

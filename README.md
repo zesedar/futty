@@ -1,6 +1,6 @@
 # Fütty Stopper PWA
 
-Minimalista stopper + számláló PWA, kalibrálható füttyvezérléssel és magyar TTS visszajelzéssel.
+Minimalista stopper + körszámláló PWA, kalibrálható füttyvezérléssel, magyar TTS visszajelzéssel, cél körszámmal, ideális köridővel és köridő-exporttal.
 
 ## Futtatás lokálisan
 
@@ -22,11 +22,29 @@ http://localhost:8080
 2. Nyomd meg a **Kalibráció** gombot.
 3. Fütyülj kb. 3 másodpercig egyenletes hangmagassággal.
 4. Kapcsold be a **Füttyvezérlés** gombot.
-5. Válaszd ki a fütty működését futó stoppernél: **Stopper leállítása + számláló +1**, vagy **Köridő mentése + számláló +1**.
-6. 0:00-nál a fütty mindig csak elindítja a stoppert, ilyenkor nem emeli a számlálót.
-7. Futó stoppernél a fütty a választott mód szerint működik, és TTS-ben visszajelez: „Stopper elindítva”, „Köridő mentve”, vagy „Stopper leállítva”.
+5. Állítsd be a **Cél körszámot**. A `0` azt jelenti, hogy nincs automatikus leállítás.
+6. Válaszd ki a fütty működését futó stoppernél:
+   - **Utolsó kör mentése és stopper leállítása**
+   - **Köridő mentése és folytatás**
+7. 0:00-nál a fütty mindig csak elindítja a stoppert, ilyenkor még nem ment kört.
+8. A körszámláló mindig a mentett körök darabszámát mutatja.
+9. A köridőlista külön mutatja:
+   - az adott kör tényleges idejét,
+   - az összesített időt,
+   - az előző körhöz viszonyított eltérést,
+   - ideális köridő megadása esetén az ideális körhöz viszonyított eltérést.
+10. A **TTS köridő felolvasása** menüben választható, hogy a TTS mit mondjon:
+   - adott kör tényleges ideje,
+   - összesített idő,
+   - köridő és összesített idő,
+   - eltérés az ideális köridőtől,
+   - eltérés az előző körtől.
+11. A TTS időket másodperc + tizedmásodperc pontossággal, kerekítve olvassa fel.
+12. Ha a mentett körök száma eléri a cél körszámot, a stopper automatikusan leáll, és a TTS jelzi a cél elérését.
+13. A **Mindent nulláz** gomb a stoppert és minden köridőt töröl. A körszámláló a köridőkből számolódik, ezért ilyenkor szintén nullára áll.
+14. A **Mentés** gombbal a köridők CSV fájlba exportálhatók. Az export tartalmazza a tényleges köridőt, az összesített időt, az előző körhöz és az ideális köridőhöz viszonyított eltéréseket is.
 
-A kalibráció, érzékenység, számláló és köridők a böngésző localStorage tárhelyén maradnak.
+A kalibráció, érzékenység, cél körszám, TTS beállítások és köridők a böngésző localStorage tárhelyén maradnak.
 
 ## Megjegyzések
 

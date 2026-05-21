@@ -9,6 +9,7 @@
   --accent-text: #ffffff;
   --soft: rgba(20, 20, 20, 0.06);
   --danger: #7a1f1f;
+  --success: #128a3a;
   --radius: 28px;
   --shadow: 0 20px 60px rgba(0, 0, 0, 0.09);
   font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -25,6 +26,7 @@
     --accent-text: #111111;
     --soft: rgba(255, 255, 255, 0.08);
     --shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+    --success: #5de082;
   }
 }
 
@@ -161,7 +163,7 @@ h2 { font-size: 1rem; letter-spacing: -0.02em; margin-bottom: 1rem; }
 .stats dt { color: var(--muted); font-size: 0.77rem; }
 .stats dd { margin: 0.2rem 0 0; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.check-row, .range-row, .select-row {
+.check-row, .range-row, .select-row, .number-row {
   display: flex;
   align-items: center;
   gap: 0.75rem;
@@ -171,9 +173,11 @@ h2 { font-size: 1rem; letter-spacing: -0.02em; margin-bottom: 1rem; }
 
 .check-row input { width: 1.15rem; height: 1.15rem; accent-color: var(--accent); }
 .range-row input { flex: 1; accent-color: var(--accent); }
+.number-row input { font-variant-numeric: tabular-nums; }
+.target-status { color: var(--muted); text-align: center; margin: -0.6rem 0 1rem; }
 
-.select-row { align-items: flex-start; flex-direction: column; }
-.select-row select {
+.select-row, .number-row { align-items: flex-start; flex-direction: column; }
+.select-row select, .number-row input {
   width: 100%;
   border: 1px solid var(--line);
   border-radius: 18px;
@@ -182,10 +186,22 @@ h2 { font-size: 1rem; letter-spacing: -0.02em; margin-bottom: 1rem; }
   color: var(--text);
 }
 
+.whistle-mode-row select {
+  color: var(--success);
+  border-color: var(--success);
+  font-weight: 750;
+}
+
+.whistle-mode-row option {
+  color: var(--success);
+  font-weight: 700;
+}
+
 .calibration-card, .laps-card { margin-top: 1rem; }
 ol { color: var(--muted); padding-left: 1.25rem; }
 .hint { color: var(--muted); margin: 0.85rem 0 0; }
 .section-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.section-actions { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; justify-content: flex-end; }
 
 .laps {
   list-style: none;
@@ -203,6 +219,23 @@ ol { color: var(--muted); padding-left: 1.25rem; }
   border: 1px solid var(--line);
   border-radius: 16px;
   color: var(--muted);
+}
+
+.lap-label {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.lap-label small, .lap-total small {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.lap-total {
+  display: grid;
+  gap: 0.2rem;
+  justify-items: end;
+  text-align: right;
 }
 
 .laps strong { color: var(--text); font-variant-numeric: tabular-nums; }

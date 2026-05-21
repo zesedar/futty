@@ -1,4 +1,4 @@
-const CACHE_NAME = 'whistle-stopwatch-v1.1.0';
+const CACHE_NAME = 'whistle-stopwatch-v1.4.0';
 const APP_ASSETS = [
   './',
   './index.html',

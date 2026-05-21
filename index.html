@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#111111" />
+  <meta name="description" content="Minimalista PWA stopperrel, számlálóval és kalibrálható füttyvezérléssel." />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <title>Fütty Stopper</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="app-shell" aria-live="polite">
+    <section class="hero card">
+      <div class="topline">
+        <span class="pill" id="installStatus">PWA</span>
+        <button class="ghost small" id="installButton" hidden>Telepítés</button>
+      </div>
+
+      <h1>Fütty Stopper</h1>
+      <p class="subtitle">Minimalista stopper + számláló, kalibrálható füttyös start/stop vezérléssel.</p>
+
+      <div class="timer" id="timerDisplay" aria-label="Stopper idő">00:00.000</div>
+      <div class="button-row">
+        <button class="primary" id="toggleTimerButton">Indítás</button>
+        <button id="lapButton">Köridő</button>
+        <button id="resetTimerButton">Nullázás</button>
+      </div>
+    </section>
+
+    <section class="grid">
+      <article class="card counter-card">
+        <h2>Számláló</h2>
+        <div class="counter" id="counterDisplay">0</div>
+        <div class="button-row compact">
+          <button id="decrementButton">−1</button>
+          <button class="primary" id="incrementButton">+1</button>
+          <button id="resetCounterButton">0</button>
+        </div>
+      </article>
+
+      <article class="card">
+        <h2>Füttyvezérlés</h2>
+        <div class="status" id="micStatus">Mikrofon még nincs bekapcsolva.</div>
+
+        <div class="meter-wrap" aria-label="Frekvencia jelerősség">
+          <div class="meter" id="levelMeter"></div>
+        </div>
+
+        <dl class="stats">
+          <div><dt>Aktuális csúcs</dt><dd id="currentPeak">–</dd></div>
+          <div><dt>Kalibrált fütty</dt><dd id="calibratedFreq">–</dd></div>
+          <div><dt>Tartomány</dt><dd id="freqRange">–</dd></div>
+        </dl>
+
+        <div class="button-row vertical-mobile">
+          <button id="enableMicButton">Mikrofon engedélyezése</button>
+          <button class="primary" id="calibrateButton" disabled>Kalibráció</button>
+          <button id="whistleToggleButton" disabled>Füttyvezérlés: KI</button>
+        </div>
+
+        <label class="check-row">
+          <input type="checkbox" id="whistleCountsCheckbox" />
+          <span>Fütty indításkor növelje a számlálót is</span>
+        </label>
+
+        <label class="range-row">
+          <span>Érzékenység</span>
+          <input type="range" id="sensitivityRange" min="0" max="100" value="55" />
+        </label>
+      </article>
+    </section>
+
+    <section class="card calibration-card" id="calibrationPanel">
+      <h2>Kalibrációs lépés</h2>
+      <ol>
+        <li>Nyomd meg a <strong>Mikrofon engedélyezése</strong> gombot.</li>
+        <li>Nyomd meg a <strong>Kalibráció</strong> gombot.</li>
+        <li>Fütyülj egyenletesen kb. 3 másodpercig ugyanazzal a hangmagassággal.</li>
+      </ol>
+      <div class="progress-shell" aria-label="Kalibrációs folyamat">
+        <div class="progress" id="calibrationProgress"></div>
+      </div>
+      <p class="hint" id="calibrationHint">A kalibráció a legerősebb stabil frekvenciát menti el helyben a böngészőben.</p>
+    </section>
+
+    <section class="card laps-card">
+      <div class="section-header">
+        <h2>Köridők</h2>
+        <button class="ghost small" id="clearLapsButton">Törlés</button>
+      </div>
+      <ul class="laps" id="lapsList" aria-label="Köridők listája"></ul>
+    </section>
+  </main>
+
+  <noscript>Az alkalmazás JavaScript nélkül nem működik.</noscript>
+  <script src="app.js" type="module"></script>
+</body>
+</html>
